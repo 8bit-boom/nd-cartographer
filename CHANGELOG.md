@@ -8,6 +8,12 @@ Notable changes to nd-cartographer. Format follows
 ## [Unreleased]
 
 ### Added
+- **Event tool (battle maps).** Click the map to write what happens when a player interacts there, in nd-world's
+  event format; click an event again to edit or delete it. An event is a marker whose note is `NDWORLD-EVENT:` and a
+  JSON `{script, trigger, hidden}`; nd-world reads it when it makes or syncs the playable copy. The studio only stores the
+  script. Marker notes may now be up to 24000 characters (they were 1000) so a script fits.
+
+### Added
 - **The Erase tool now also clears painted cells.** It used to remove only brush
   strokes, so cells made with the Paint tool could not be rubbed out. The
   eraser sends the cells under the stroke (mirrored when symmetry is on) as a

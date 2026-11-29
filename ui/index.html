@@ -56,6 +56,7 @@
     <button id="tool-stamp" class="tool" title="Stamp: place a prop (S). , and . rotate, F flips">📦 Stamp</button>
     <button id="tool-door" class="tool battle-only" title="Door on a cell edge (click an edge again to remove)">🚪 Door</button>
     <button id="tool-window" class="tool battle-only" title="Window on a cell edge">🪟 Window</button>
+      <button id="tool-event" class="tool battle-only" title="Event: click the map to write what happens when a player interacts there; click an event again to edit it (J)">❗ Event</button>
     <span id="palette"></span>
     <button id="btn-undo" title="Undo (Ctrl+Z)">↩ Undo</button>
     <button id="btn-outline" title="Outline (O)">☰ Outline</button>
@@ -342,6 +343,29 @@
       <h3>Pacing <span class="dim" id="stats-floor"></span></h3>
       <div id="stats-body"></div>
       <menu><button value="cancel" id="stats-close" class="primary">Close</button></menu>
+    </form>
+  </dialog>
+  <dialog id="event-dialog">
+    <form method="dialog" id="event-form">
+      <h3>Event <span id="ev-where" class="dim"></span></h3>
+      <label>Name <input id="ev-label" maxlength="80" placeholder="Old altar"></label>
+      <label>Starts when
+        <select id="ev-trigger">
+          <option value="action">a player clicks the ! on it</option>
+          <option value="touch">a player walks up to it (secret trigger)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="ev-hidden"> Players do not see the marker</label>
+      <textarea id="ev-script" rows="12" spellcheck="false" placeholder="say Guard: Halt! Who goes there?&#10;choice What do you do?&#10;  option Sneak past&#10;    check d20+2 vs 12 Stealth&#10;      success&#10;        say You slip by.&#10;      failure&#10;        say Guard: Hey!"></textarea>
+      <p class="dim hint">Steps: <code>say</code>, <code>choice</code> + indented <code>option</code>, <code>check d20+2 vs 12</code> + <code>success</code>/<code>failure</code>,
+        <code>set</code>, <code>add</code>, <code>give</code>, <code>take</code>, <code>pay</code>, <code>gain</code>, <code>quest</code>, <code>tell_gm</code>, <code>spawn</code>, <code>fight</code>, <code>show</code>, <code>hide</code>,
+        <code>door</code>, <code>teleport</code>, <code>log</code>, <code>end</code>; <code>page if flag:name</code> for another page.
+        The script is checked in nd-world when you press <b>Sync events</b> in the Prepare step (a mistake is reported with its line).</p>
+      <menu>
+        <button value="cancel" type="button" id="ev-close">Cancel</button>
+        <button value="del" type="button" id="ev-del" class="danger">Delete event</button>
+        <button value="ok" id="ev-ok" class="primary">Save event</button>
+      </menu>
     </form>
   </dialog>
   <dialog id="atlas-dialog">

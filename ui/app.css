@@ -313,3 +313,22 @@ button.danger { border-color: #a33; }
 #stats-body table { border-collapse: collapse; width: 100%; }
 #stats-body td, #stats-body th { padding: 3px 8px; text-align: left; border-bottom: 1px solid var(--line); }
 #stats-body td.num { text-align: right; }
+
+/* Event editor: the same look as the other small dialogs. */
+dialog#event-dialog {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 10px; padding: 18px 22px; width: min(92vw, 640px);
+}
+dialog#event-dialog::backdrop { background: rgba(0,0,0,0.55); }
+#event-form { display: flex; flex-direction: column; gap: 10px; }
+#event-form h3 { margin: 0; }
+#event-form label { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; }
+#event-form label.check { justify-content: flex-start; }
+#event-form input[type=text], #event-form input:not([type]), #event-form select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; min-width: 220px;
+}
+#event-form textarea {
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px;
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; width: 100%; box-sizing: border-box; resize: vertical;
+}
+#event-form menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 6px 0 0; }

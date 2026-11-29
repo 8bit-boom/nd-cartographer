@@ -1151,7 +1151,7 @@ const TERRAIN_TOOLS = ['raise', 'lower', 'smooth', 'flatten', 'roughen'];
 
 function setTool(tool) {
   state.tool = tool;
-  for (const t of ['pan', 'paint', 'measure', 'brush', 'erase', 'stamp', 'door', 'window', ...TERRAIN_TOOLS, 'river', 'marker', 'stairs', 'prefab', 'biome', 'region', 'route', 'label', 'pathlabel']) {
+  for (const t of ['pan', 'paint', 'measure', 'brush', 'erase', 'stamp', 'door', 'window', ...TERRAIN_TOOLS, 'river', 'marker', 'event', 'stairs', 'prefab', 'biome', 'region', 'route', 'label', 'pathlabel']) {
     document.getElementById(`tool-${t}`).classList.toggle('active', tool === t);
   }
   canvas.classList.toggle('painting', tool !== 'pan');
@@ -1170,6 +1170,7 @@ function setTool(tool) {
     : tool === 'stamp' ? `Stamp: click to place a ${state.stamp?.name || 'prop'} (, . rotate · F flip)`
     : TERRAIN_TOOLS.includes(tool) ? `${tool[0].toUpperCase()}${tool.slice(1)}: drag over the map`
     : tool === 'river' ? 'River: click points from source to mouth · Enter finishes · Esc cancels'
+    : tool === 'event' ? 'Event: click the map to write what happens there; click an event to edit it'
     : tool === 'marker' ? 'Marker: click to place a point of interest'
     : tool === 'prefab' ? `Prefab ${state.prefab?.name || ''}: click to place its top-left corner (R turns it, now ${state.prefabTurns * 90}°)`
     : tool === 'biome' ? 'Biome: click the corners of the area · Enter fills it · Esc cancels'
@@ -1771,6 +1772,70 @@ async function placeMarker(wx, wy) {
   } }]);
 }
 
+// ---------- events (what happens when a player interacts with a spot; nd-world runs them) ----------
+//
+// An event is a marker whose note is EVENT_PREFIX and a JSON {script, trigger, hidden}. The script is nd-world's event
+// format (say / choice / check / give ...); this studio only stores it. nd-world turns each such marker into a pin with the
+// event on the playable copy when the copy is made or its events are synced.
+
+const EVENT_PREFIX = 'NDWORLD-EVENT:';
+
+function eventOf(marker) {
+  if (!marker || typeof marker.note !== 'string' || !marker.note.startsWith(EVENT_PREFIX)) return null;
+  try {
+    const d = JSON.parse(marker.note.slice(EVENT_PREFIX.length));
+    return d && typeof d.script === 'string' ? d : null;
+  } catch { return null; }
+}
+
+function eventMarkerAt(wx, wy) {
+  const s = ppc();
+  return (curFloor().markers || []).find((m) => eventOf(m) && Math.hypot(m.x * s - wx, m.y * s - wy) < 16) || null;
+}
+
+let eventEditing = null;   // { marker | null, x, y } in cells
+
+function openEventEditor(marker, wx, wy) {
+  const s = ppc();
+  const d = marker ? eventOf(marker) : null;
+  eventEditing = { marker, x: marker ? marker.x : +(wx / s).toFixed(3), y: marker ? marker.y : +(wy / s).toFixed(3) };
+  document.getElementById('ev-where').textContent = `at ${eventEditing.x.toFixed(1)}, ${eventEditing.y.toFixed(1)}`;
+  document.getElementById('ev-label').value = marker ? marker.label : '';
+  document.getElementById('ev-trigger').value = d && d.trigger === 'touch' ? 'touch' : 'action';
+  document.getElementById('ev-hidden').checked = !!(d && d.hidden);
+  document.getElementById('ev-script').value = d ? d.script : '';
+  document.getElementById('ev-del').hidden = !marker;
+  document.getElementById('event-dialog').showModal();
+  document.getElementById('ev-script').focus();
+}
+
+async function saveEvent() {
+  if (!eventEditing) return;
+  const script = document.getElementById('ev-script').value;
+  if (!script.trim()) { toast('Write what happens first'); return; }
+  const trigger = document.getElementById('ev-trigger').value === 'touch' ? 'touch' : 'action';
+  const hidden = document.getElementById('ev-hidden').checked;
+  const note = EVENT_PREFIX + JSON.stringify({ script, trigger, ...(hidden ? { hidden: true } : {}) });
+  if (note.length > 24000) { toast('That event is too long'); return; }
+  const label = document.getElementById('ev-label').value.trim().slice(0, 80) || 'Event';
+  const old = eventEditing.marker;
+  await postOps([{ t: 'put_overlay', item: {
+    ...(old || {}), kind: 'marker', id: old ? old.id : newId('ev'), x: eventEditing.x, y: eventEditing.y, label, note, color: '#ffc857',
+  } }]);
+  eventEditing = null;
+}
+
+async function deleteEvent() {
+  const old = eventEditing && eventEditing.marker;
+  if (!old) return;
+  await postOps([{ t: 'remove_overlay', kind: 'marker', id: old.id }]);
+  eventEditing = null;
+}
+
+document.getElementById('ev-ok').onclick = async (e) => { e.preventDefault(); await saveEvent(); document.getElementById('event-dialog').close(); };
+document.getElementById('ev-del').onclick = async (e) => { e.preventDefault(); await deleteEvent(); document.getElementById('event-dialog').close(); };
+document.getElementById('ev-close').onclick = () => { eventEditing = null; document.getElementById('event-dialog').close(); };
+
 // Stairs, ladders and lifts are markers that lead to another floor.
 async function placeStairs(wx, wy) {
   const others = state.doc.floors.filter(f => f.id !== state.floorId);
@@ -1941,6 +2006,11 @@ canvas.addEventListener('pointerdown', (e) => {
     dragging = null;
     return;
   }
+  if (state.tool === 'event' && e.button === 0) {
+    openEventEditor(eventMarkerAt(wx, wy), wx, wy);
+    dragging = null;
+    return;
+  }
   if (state.tool === 'biome' && e.button === 0) {
     if (isDoubleClick(e)) finishBiome(); else addOverlayPoint(wx, wy);
     dragging = null;
@@ -2101,6 +2171,7 @@ const KEYS = [
   { key: 't', label: 'Label tool', run: () => setTool('label') },
   { key: 'y', label: 'Text along a path', run: () => setTool('pathlabel') },
   { key: 'k', label: 'Marker tool (world maps)', run: () => regionOnly('marker') },
+  { key: 'j', label: 'Event tool (battle maps)', run: () => { if (!isRegion()) setTool('event'); } },
   { key: 'Enter', label: 'Measure: close the polygon for area', run: () => measureFinish(true) },
   { key: 'u', label: 'Route tool (world maps)', run: () => regionOnly('route') },
   { key: 'Enter', label: 'Finish the river / region / route', run: () => finishDraft() },
@@ -3618,6 +3689,7 @@ document.getElementById('tool-pan').onclick = () => setTool('pan');
 document.getElementById('tool-paint').onclick = () => setTool('paint');
 document.getElementById('tool-brush').onclick = () => setTool('brush');
 document.getElementById('tool-erase').onclick = () => setTool('erase');
+document.getElementById('tool-event').onclick = () => setTool('event');
 document.getElementById('tool-stamp').onclick = () => setTool('stamp');
 document.getElementById('tool-door').onclick = () => setTool('door');
 document.getElementById('tool-window').onclick = () => setTool('window');

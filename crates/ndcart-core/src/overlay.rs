@@ -128,9 +128,9 @@ impl Marker {
             ));
         }
         pts_ok(&[[self.x, self.y]], 1)?;
-        if self.label.chars().count() > 80 || self.note.chars().count() > 1_000 {
+        if self.label.chars().count() > 80 || self.note.chars().count() > 24_000 {
             return Err(CoreError::Invalid(
-                "marker label is capped at 80 chars, note at 1000".into(),
+                "marker label is capped at 80 chars, note at 24000".into(),
             ));
         }
         if !colour_ok(&self.color) {

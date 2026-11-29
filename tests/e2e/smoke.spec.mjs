@@ -25,3 +25,39 @@ test('the studio boots, renders and paints without uncaught errors', async ({ pa
 
   expect(pageErrors).toEqual([]);
 });
+// Events: a marker whose note carries what nd-world runs when a player interacts there (nd-world turns it into a pin
+// and an event on the playable copy). It is written, reopened with its values, edited and deleted from the Event tool.
+test('an event can be written, reopened, edited and deleted', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  await page.goto('/');
+  await expect(page.locator('#doc-name')).not.toHaveText('', { timeout: 15_000 });
+  await page.click('#tool-event');
+  const box = await page.locator('#canvas').boundingBox();
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator('#event-dialog')).toHaveAttribute('open', '');
+  const longScript = Array.from({ length: 60 }, (_, i) => `say Line ${i} of a long conversation`).join('\n');
+  await page.fill('#ev-label', 'Old altar');
+  await page.selectOption('#ev-trigger', 'touch');
+  await page.check('#ev-hidden');
+  await page.fill('#ev-script', longScript);
+  await page.click('#ev-ok');
+  await expect.poll(() => page.evaluate(() => curFloor().markers.length)).toBe(1);
+  const note = await page.evaluate(() => curFloor().markers[0].note);
+  expect(note.startsWith('NDWORLD-EVENT:')).toBe(true);
+  expect(note.length).toBeGreaterThan(1000);   // longer than a plain marker note could be
+  expect(JSON.parse(note.slice('NDWORLD-EVENT:'.length))).toMatchObject({ trigger: 'touch', hidden: true });
+
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator('#ev-label')).toHaveValue('Old altar');
+  await expect(page.locator('#ev-trigger')).toHaveValue('touch');
+  await page.fill('#ev-script', 'say short again');
+  await page.click('#ev-ok');
+  await expect.poll(() => page.evaluate(() => curFloor().markers[0].note.includes('short again'))).toBe(true);
+
+  await page.mouse.click(at.x, at.y);
+  await page.click('#ev-del');
+  await expect.poll(() => page.evaluate(() => curFloor().markers.length)).toBe(0);
+  expect(pageErrors).toEqual([]);
+});
